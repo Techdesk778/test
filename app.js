@@ -1,24 +1,28 @@
-let seats = [
-  { id: 1, code: "A1", studentName: "Amina Bello", status: "unmarked" },
-  { id: 2, code: "A2", studentName: "Chinedu Okafor", status: "present" },
-  { id: 3, code: "A3", studentName: null, status: "empty" },
-  { id: 4, code: "A4", studentName: "Tobi Adeyemi", status: "absent" }
+let products = [
+  { id: 1, name: "USB-C Cable", price: 9.99, stock: 15 },
+  { id: 2, name: "Mechanical Keyboard", price: 59.00, stock: 4 },
+  { id: 3, name: "Desk Lamp", price: 24.50, stock: 8 },
+  { id: 4, name: "Webcam HD", price: 39.99, stock: 0 }
 ];
 
-const seatGrid = document.getElementById("seatGrid");
-const seatSelect = document.getElementById("seatSelect");
-const summaryCount = document.getElementById("summaryCount");
-const noteCountLabel = document.getElementById("noteCountLabel");
-const toast = document.getElementById("toast");
-const activityLog = document.getElementById("activityLog");
+let cart = [];
 
-const addSeatForm = document.getElementById("addSeatForm");
-const newSeatCodeInput = document.getElementById("newSeatCode");
-const addStudentForm = document.getElementById("addStudentForm");
-const studentNameInput = document.getElementById("studentNameInput");
-const markAllPresentBtn = document.getElementById("markAllPresentBtn");
-const resetBoardBtn = document.getElementById("resetBoardBtn");
-const clearLogBtn = document.getElementById("clearLogBtn");
+const sectionInventory = document.getElementById("sectionInventory");
+const sectionAdd = document.getElementById("sectionAdd");
+const sectionCheckout = document.getElementById("sectionCheckout");
+
+const navInventory = document.getElementById("navInventory");
+const navAdd = document.getElementById("navAdd");
+const navCheckout = document.getElementById("navCheckout");
+
+const productGrid = document.getElementById("productGrid");
+const productCount = document.getElementById("productCount");
+const cartItems = document.getElementById("cartItems");
+const cartTotal = document.getElementById("cartTotal");
+const cartBadge = document.getElementById("cartBadge");
+const checkoutBtn = document.getElementById("checkoutBtn");
+const addProductForm = document.getElementById("addProductForm");
+const toast = document.getElementById("toast");
 
 function showToast(message) {
   toast.textContent = message;
@@ -27,65 +31,189 @@ function showToast(message) {
   showToast.timer = setTimeout(() => toast.classList.add("hidden"), 2500);
 }
 
-function logEvent(message) {
-  const item = document.createElement("li");
-  item.className = "rounded bg-slate-50 px-3 py-1.5 text-xs text-slate-700";
-  const time = new Date().toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit"
+function switchPage(page) {
+  sectionInventory.classList.add("hidden");
+  sectionAdd.classList.add("hidden");
+  sectionCheckout.classList.add("hidden");
+
+  [navInventory, navAdd, navCheckout].forEach((btn) => {
+    btn.className =
+      "rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-200";
+    if (btn === navCheckout) btn.classList.add("flex", "items-center", "gap-2");
   });
-  item.textContent = `[${time}] ${message}`;
-  activityLog.prepend(item);
 
-  // Demonstrate getElementsByTagName on <li> elements
-  const logItems = document.getElementsByTagName("li");
-  noteCountLabel.textContent = `${logItems.length} log ${logItems.length === 1 ? "entry" : "entries"}`;
-  if (logItems.length > 0) {
-    logItems[0].classList.add("font-semibold", "text-slate-900");
+  const activeClass =
+    "rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white";
+
+  switch (page) {
+    case "add":
+      sectionAdd.classList.remove("hidden");
+      navAdd.className = activeClass;
+      break;
+    case "checkout":
+      sectionCheckout.classList.remove("hidden");
+      navCheckout.className = activeClass + " flex items-center gap-2";
+      renderCart();
+      break;
+    case "inventory":
+    default:
+      sectionInventory.classList.remove("hidden");
+      navInventory.className = activeClass;
+      renderInventory();
+      break;
   }
 }
 
-function getStatusMeta(status) {
-  switch (status) {
-    case "present":
-      return {
-        label: "Present",
-        badgeClass: "bg-emerald-100 text-emerald-800",
-        cardClass: "border-emerald-300 bg-emerald-50/40"
-      };
-    case "absent":
-      return {
-        label: "Absent",
-        badgeClass: "bg-rose-100 text-rose-800",
-        cardClass: "border-rose-300 bg-rose-50/40"
-      };
-    case "empty":
-      return {
-        label: "Open Seat",
-        badgeClass: "bg-slate-100 text-slate-500",
-        cardClass: "border-dashed border-slate-300 bg-white"
-      };
-    case "unmarked":
-    default:
-      return {
-        label: "Unmarked",
-        badgeClass: "bg-amber-100 text-amber-800",
-        cardClass: "border-slate-200 bg-white"
-      };
+function getStockBadge(stock) {
+  if (stock <= 0) {
+    return `<span class="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-700">Out of stock</span>`;
   }
+  if (stock <= 5) {
+    return `<span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Low: ${stock} left</span>`;
+  }
+  return `<span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">In stock: ${stock}</span>`;
 }
 
-function nextAttendanceStatus(current) {
-  switch (current) {
-    case "unmarked":
-      return "present";
-    case "present":
-      return "absent";
-    case "absent":
-    default:
-      return "unmarked";
+function getAvailableStock(product) {
+  const inCart = cart.find((item) => item.productId === product.id);
+  const reservedQty = inCart ? inCart.qty : 0;
+  return Math.max(0, product.stock - reservedQty);
+}
+
+function renderInventory() {
+  productCount.textContent = `${products.length} ${products.length === 1 ? "item" : "items"}`;
+
+  if (products.length === 0) {
+    productGrid.innerHTML = `<p class="text-sm text-slate-500">No products in inventory yet.</p>`;
+    return;
   }
+
+  productGrid.innerHTML = products
+    .map((product) => {
+      const available = getAvailableStock(product);
+      const isDisabled = available <= 0;
+
+      return `
+        <article class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div>
+            <div class="mb-2 flex items-start justify-between gap-2">
+              <h3 class="text-base font-semibold text-slate-900">${escapeHtml(product.name)}</h3>
+              ${getStockBadge(available)}
+            </div>
+            <p class="text-lg font-bold text-slate-800">$${product.price.toFixed(2)}</p>
+            <p class="mt-1 text-xs text-slate-500">Total stock: ${product.stock}</p>
+          </div>
+          <button
+            type="button"
+            onclick="addToCart(${product.id})"
+            ${isDisabled ? "disabled" : ""}
+            class="mt-4 w-full rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+          >
+            ${isDisabled ? "Unavailable" : "Add to Cart"}
+          </button>
+        </article>
+      `;
+    })
+    .join("");
+}
+
+function addToCart(productId) {
+  const product = products.find((p) => p.id === productId);
+  if (!product) return;
+
+  const available = getAvailableStock(product);
+  if (available <= 0) {
+    showToast(`${product.name} is out of stock.`);
+    return;
+  }
+
+  const existing = cart.find((item) => item.productId === productId);
+  if (existing) {
+    existing.qty += 1;
+  } else {
+    cart.push({ productId, qty: 1 });
+  }
+
+  updateCartBadge();
+  renderInventory();
+  showToast(`Added ${product.name} to cart.`);
+}
+
+function changeQty(productId, delta) {
+  const product = products.find((p) => p.id === productId);
+  const existing = cart.find((item) => item.productId === productId);
+  if (!product || !existing) return;
+
+  const nextQty = existing.qty + delta;
+
+  if (nextQty <= 0) {
+    cart = cart.filter((item) => item.productId !== productId);
+  } else if (nextQty > product.stock) {
+    showToast(`Only ${product.stock} in stock for ${product.name}.`);
+    return;
+  } else {
+    existing.qty = nextQty;
+  }
+
+  updateCartBadge();
+  renderCart();
+  renderInventory();
+}
+
+function updateCartBadge() {
+  const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+  cartBadge.textContent = String(totalQty);
+}
+
+function renderCart() {
+  if (cart.length === 0) {
+    cartItems.innerHTML = `<p class="py-6 text-center text-sm text-slate-500">Your cart is empty.</p>`;
+    cartTotal.textContent = "$0.00";
+    checkoutBtn.disabled = true;
+    return;
+  }
+
+  let total = 0;
+
+  cartItems.innerHTML = cart
+    .map((item) => {
+      const product = products.find((p) => p.id === item.productId);
+      if (!product) return "";
+
+      const lineTotal = product.price * item.qty;
+      total += lineTotal;
+
+      return `
+        <div class="flex items-center justify-between gap-4 py-3">
+          <div>
+            <p class="font-medium text-slate-900">${escapeHtml(product.name)}</p>
+            <p class="text-xs text-slate-500">$${product.price.toFixed(2)} each</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onclick="changeQty(${product.id}, -1)"
+              class="h-7 w-7 rounded border border-slate-300 text-sm font-semibold hover:bg-slate-100"
+            >
+              -
+            </button>
+            <span class="w-6 text-center text-sm font-medium">${item.qty}</span>
+            <button
+              type="button"
+              onclick="changeQty(${product.id}, 1)"
+              class="h-7 w-7 rounded border border-slate-300 text-sm font-semibold hover:bg-slate-100"
+            >
+              +
+            </button>
+            <span class="ml-2 w-20 text-right text-sm font-semibold">$${lineTotal.toFixed(2)}</span>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  cartTotal.textContent = `$${total.toFixed(2)}`;
+  checkoutBtn.disabled = false;
 }
 
 function escapeHtml(text) {
@@ -94,242 +222,47 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
-function syncSeatSelect() {
-  const openSeats = seats.filter((s) => !s.studentName);
-  if (openSeats.length === 0) {
-    seatSelect.innerHTML = `<option value="">No open seat</option>`;
-    seatSelect.disabled = true;
-    return;
-  }
-
-  seatSelect.disabled = false;
-  seatSelect.innerHTML = openSeats
-    .map((s) => `<option value="${s.id}">Seat ${escapeHtml(s.code)}</option>`)
-    .join("");
-}
-
-function renderBoard() {
-  syncSeatSelect();
-
-  if (seats.length === 0) {
-    seatGrid.innerHTML = `
-      <p class="col-span-full rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
-        No seats yet. Click "+ Add Seat" to create one.
-      </p>
-    `;
-    updateSummaryWithClassCollection();
-    return;
-  }
-
-  seatGrid.innerHTML = seats
-    .map((seat) => {
-      const meta = getStatusMeta(seat.status);
-      const hasStudent = Boolean(seat.studentName);
-
-      return `
-        <article
-          data-state="${seat.status}"
-          class="seat-card rounded-xl border p-4 shadow-sm transition ${meta.cardClass}"
-        >
-          <div class="mb-3 flex items-start justify-between gap-2">
-            <div>
-              <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                Seat ${escapeHtml(seat.code)}
-              </p>
-              <h3 class="text-base font-semibold text-slate-900">
-                ${hasStudent ? escapeHtml(seat.studentName) : "Available Seat"}
-              </h3>
-            </div>
-            <span class="status-badge rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.badgeClass}">
-              ${meta.label}
-            </span>
-          </div>
-
-          ${
-            hasStudent
-              ? `
-                <div class="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onclick="markAttendance(${seat.id}, 'present')"
-                    class="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                  >
-                    Present
-                  </button>
-                  <button
-                    type="button"
-                    onclick="markAttendance(${seat.id}, 'absent')"
-                    class="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
-                  >
-                    Absent
-                  </button>
-                  <button
-                    type="button"
-                    onclick="cycleAttendance(${seat.id})"
-                    class="rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
-                  >
-                    Cycle
-                  </button>
-                  <button
-                    type="button"
-                    onclick="vacateSeat(${seat.id})"
-                    class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    Remove Student
-                  </button>
-                </div>
-              `
-              : `
-                <div class="flex gap-2">
-                  <button
-                    type="button"
-                    onclick="removeSeat(${seat.id})"
-                    class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    Delete Seat
-                  </button>
-                </div>
-              `
-          }
-        </article>
-      `;
-    })
-    .join("");
-
-  updateSummaryWithClassCollection();
-}
-
-function updateSummaryWithClassCollection() {
-  // Demonstrate getElementsByClassName (live HTMLCollection -> Array.from for filter)
-  const cards = document.getElementsByClassName("seat-card");
-  const presentCount = Array.from(cards).filter((card) => card.dataset.state === "present").length;
-  const occupiedCount = seats.filter((s) => Boolean(s.studentName)).length;
-  summaryCount.textContent = `${presentCount} / ${occupiedCount} Present`;
-}
-
-function markAttendance(seatId, status) {
-  const seat = seats.find((s) => s.id === seatId);
-  if (!seat || !seat.studentName) return;
-
-  switch (status) {
-    case "present":
-      seat.status = "present";
-      break;
-    case "absent":
-      seat.status = "absent";
-      break;
-    default:
-      seat.status = "unmarked";
-      break;
-  }
-
-  renderBoard();
-  const msg = `${seat.studentName} (Seat ${seat.code}) marked ${seat.status.toUpperCase()}.`;
-  showToast(msg);
-  logEvent(msg);
-}
-
-function cycleAttendance(seatId) {
-  const seat = seats.find((s) => s.id === seatId);
-  if (!seat || !seat.studentName) return;
-
-  seat.status = nextAttendanceStatus(seat.status);
-  renderBoard();
-  const msg = `${seat.studentName} (Seat ${seat.code}) cycled to ${seat.status.toUpperCase()}.`;
-  showToast(msg);
-  logEvent(msg);
-}
-
-function vacateSeat(seatId) {
-  const seat = seats.find((s) => s.id === seatId);
-  if (!seat || !seat.studentName) return;
-
-  const removedName = seat.studentName;
-  seat.studentName = null;
-  seat.status = "empty";
-  renderBoard();
-
-  const msg = `Removed ${removedName} from Seat ${seat.code}.`;
-  showToast(msg);
-  logEvent(msg);
-}
-
-function removeSeat(seatId) {
-  const seat = seats.find((s) => s.id === seatId);
-  if (!seat) return;
-
-  seats = seats.filter((s) => s.id !== seatId);
-  renderBoard();
-
-  const msg = `Deleted Seat ${seat.code}.`;
-  showToast(msg);
-  logEvent(msg);
-}
-
-addSeatForm.addEventListener("submit", (event) => {
+addProductForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const code = newSeatCodeInput.value.trim().toUpperCase();
-  if (!code) return;
 
-  const exists = seats.some((s) => s.code.toLowerCase() === code.toLowerCase());
-  if (exists) {
-    showToast(`Seat ${code} already exists.`);
+  const name = document.getElementById("prodName").value.trim();
+  const price = parseFloat(document.getElementById("prodPrice").value);
+  const stock = parseInt(document.getElementById("prodStock").value, 10);
+
+  if (!name || Number.isNaN(price) || price <= 0 || Number.isNaN(stock) || stock < 0) {
+    showToast("Please enter valid product details.");
     return;
   }
 
-  const nextId = seats.length > 0 ? Math.max(...seats.map((s) => s.id)) + 1 : 1;
-  seats.push({ id: nextId, code, studentName: null, status: "empty" });
+  const nextId = products.length > 0 ? Math.max(...products.map((p) => p.id)) + 1 : 1;
+  products.push({ id: nextId, name, price, stock });
 
-  addSeatForm.reset();
-  renderBoard();
-
-  const msg = `Added Seat ${code}.`;
-  showToast(msg);
-  logEvent(msg);
+  addProductForm.reset();
+  updateCartBadge();
+  showToast(`Saved "${name}" to inventory.`);
+  switchPage("inventory");
 });
 
-addStudentForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const name = studentNameInput.value.trim();
-  const selectedSeatId = Number(seatSelect.value);
-  if (!name) return;
+checkoutBtn.addEventListener("click", () => {
+  if (cart.length === 0) return;
 
-  const targetSeat = seats.find((s) => s.id === selectedSeatId && !s.studentName);
-  if (!targetSeat) {
-    showToast("No open seat available. Add a seat first.");
-    return;
-  }
+  cart.forEach((item) => {
+    const product = products.find((p) => p.id === item.productId);
+    if (product) {
+      product.stock = Math.max(0, product.stock - item.qty);
+    }
+  });
 
-  targetSeat.studentName = name;
-  targetSeat.status = "unmarked";
-
-  addStudentForm.reset();
-  renderBoard();
-
-  const msg = `Added ${name} to Seat ${targetSeat.code}.`;
-  showToast(msg);
-  logEvent(msg);
+  cart = [];
+  updateCartBadge();
+  renderCart();
+  renderInventory();
+  showToast("Checkout complete! Stock has been updated.");
 });
 
-markAllPresentBtn.addEventListener("click", () => {
-  seats = seats.map((s) => (s.studentName ? { ...s, status: "present" } : s));
-  renderBoard();
-  showToast("Marked all students Present.");
-  logEvent("Bulk action: All seated students marked PRESENT.");
-});
+navInventory.addEventListener("click", () => switchPage("inventory"));
+navAdd.addEventListener("click", () => switchPage("add"));
+navCheckout.addEventListener("click", () => switchPage("checkout"));
 
-resetBoardBtn.addEventListener("click", () => {
-  seats = seats.map((s) => (s.studentName ? { ...s, status: "unmarked" } : s));
-  renderBoard();
-  showToast("Attendance reset to Unmarked.");
-  logEvent("Bulk action: Attendance reset.");
-});
-
-clearLogBtn.addEventListener("click", () => {
-  activityLog.innerHTML = "";
-  noteCountLabel.textContent = "0 log entries";
-  showToast("Activity log cleared.");
-});
-
-renderBoard();
-logEvent("Class session started.");
+updateCartBadge();
+renderInventory();
