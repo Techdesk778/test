@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Switch Message Buttons</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-100 p-6 text-slate-900">
+  <div class="flex gap-3">
+    <button
+      id="showBtn"
+      type="button"
+      class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+    >
+      Show Message
+    </button>
+    <button
+      id="hideBtn"
+      type="button"
+      class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+    >
+      Remove Message
+    </button>
+  </div>
+
+  <p
+    id="messageBox"
+    class="hidden rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium shadow-sm"
+  >
+    Hello! This message was displayed with a switch statement.
+  </p>
+
+  <script>
+    const showBtn = document.getElementById("showBtn");
+    const hideBtn = document.getElementById("hideBtn");
+    const messageBox = document.getElementById("messageBox");
+
+    function handleMessageAction(action) {
+      switch (action) {
+        case "showBtn":
+          messageBox.textContent = "Hello! This message was displayed with a switch statement.";
+          messageBox.classList.remove("hidden");
+          break;
+
+        case "hideBtn":
+          messageBox.classList.add("hidden");
+          messageBox.textContent = "";
+          break;
+
+        default:
+          break;
+      }
+    }
+
+    showBtn.addEventListener("click", () => handleMessageAction("showBtn"));
+    hideBtn.addEventListener("click", () => handleMessageAction("hideBtn"));
+  </script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DOM Selection Guide</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-gray-50">
+  <div class="space-y-4 p-6">
+    <button
+      id="toggleBtn"
+      data-state="on"
+      aria-pressed="true"
+      class="toggle-btn rounded bg-green-600 px-4 py-2 text-white"
+    >
+      READY
+    </button>
+    <button
+      data-state="on"
+      aria-pressed="true"
+      class="toggle-btn rounded bg-green-600 px-4 py-2 text-white"
+    >
+      ON
+    </button>
+    <p class="text-sm text-gray-600">Status note 1</p>
+    <p class="text-sm text-gray-600">Status note 2</p>
+  </div>
+
+  <script>
+    const mainBtn = document.getElementById("toggleBtn");
+    mainBtn.textContent = "READY";
+
+    const toggleBtns = document.getElementsByClassName("toggle-btn");
+    for (const btn of toggleBtns) {
+      btn.addEventListener("click", () => {
+        const isOn = btn.dataset.state === "on";
+        btn.dataset.state = isOn ? "off" : "on";
+        btn.setAttribute("aria-pressed", String(!isOn));
+        btn.textContent = isOn ? "OFF" : "ON";
+
+        btn.classList.toggle("bg-green-600", !isOn);
+        btn.classList.toggle("text-white", !isOn);
+        btn.classList.toggle("bg-gray-300", isOn);
+        btn.classList.toggle("text-gray-900", isOn);
+      });
+    }
+
+    const paragraphs = document.getElementsByTagName("p");
+    console.log(paragraphs.length);
+    paragraphs[0].classList.add("font-semibold");
+  </script>
+</body>
+</html>
